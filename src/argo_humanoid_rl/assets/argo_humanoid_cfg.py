@@ -1,0 +1,65 @@
+# argo_humanoid_cfg.py
+"""Configuration for the 10-DOF Argo bipedal robot."""
+
+import os
+from pathlib import Path
+
+import isaaclab.sim as sim_utils
+from isaaclab.actuators import ImplicitActuatorCfg
+from isaaclab.assets.articulation import ArticulationCfg
+
+_DEFAULT_USD = Path(__file__).resolve().parents[5] / "robot.usda"
+ARGO_HUMANOID_USD_PATH = os.environ.get("ARGO_USD_PATH", str(_DEFAULT_USD))
+
+ARGO_HUMANOID_CFG = ArticulationCfg(
+    spawn=sim_utils.UsdFileCfg(
+        usd_path=ARGO_HUMANOID_USD_PATH,
+        activate_contact_sensors=True,
+        rigid_props=sim_utils.RigidBodyPropertiesCfg(
+            disable_gravity=False,
+            retain_accelerations=False,
+            linear_damping=0.0,
+            angular_damping=0.0,
+            max_linear_velocity=1000.0,
+            max_angular_velocity=1000.0,
+            max_depenetration_velocity=1.0,
+        ),
+        articulation_props=sim_utils.ArticulationRootPropertiesCfg(
+            enabled_self_collisions=False,
+            solver_position_iteration_count=8,
+            solver_velocity_iteration_count=1,
+        ),
+    ),
+    init_state=ArticulationCfg.InitialStateCfg(
+        # Straight-leg sole is at z = -0.424 m (spawn z = 0.429 m).
+        # With the slight crouch below (~0.20 rad), leg length drops ~8 mm -> z = 0.421 m.
+        pos=(0.0, 0.0, 0.421),
+        joint_pos={
+            ".*_hip_roll": 0.0,
+            ".*_hip_pitch": -0.20,
+            ".*_knee_pitch": 0.40,   # Positive = flexion (limits: -15 deg to +65 deg)
+            ".*_ankle_pitch": -0.20,
+            ".*_ankle_roll": 0.0,
+        },
+        joint_vel={".*": 0.0},
+    ),
+    soft_joint_pos_limit_factor=0.9,
+    actuators={
+        "legs": ImplicitActuatorCfg(
+            joint_names_expr=[".*_hip_roll", ".*_hip_pitch", ".*_knee_pitch"],
+            effort_limit_sim=3.43,   # HTD-35H stall torque (~35 kg*cm)
+            velocity_limit_sim=5.2,  # ~0.20 s / 60 deg no-load
+            stiffness=20.0,          # N*m / rad
+            damping=1.0,             # N*m*s / rad
+            armature=0.005,
+        ),
+        "ankles": ImplicitActuatorCfg(
+            joint_names_expr=[".*_ankle_pitch", ".*_ankle_roll"],
+            effort_limit_sim=3.43,
+            velocity_limit_sim=5.2,
+            stiffness=10.0,          # Softer for 1.72 g ankle_u_joint stability
+            damping=0.5,
+            armature=0.005,
+        ),
+    },
+)
