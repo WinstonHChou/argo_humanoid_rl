@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 
 import isaaclab.sim as sim_utils
-from isaaclab.actuators import ImplicitActuatorCfg
+from isaaclab.actuators import DCMotorCfg, ImplicitActuatorCfg
 from isaaclab.assets.articulation import ArticulationCfg
 
 _DEFAULT_USD = Path(__file__).resolve().parents[5] / "assets" / "usd" / "robot.usda"
@@ -58,6 +58,33 @@ ARGO_HUMANOID_CFG = ArticulationCfg(
             effort_limit_sim=3.43,
             velocity_limit_sim=5.2,
             stiffness=10.0,          # Softer for 1.72 g ankle_u_joint stability
+            damping=0.5,
+            armature=0.005,
+        ),
+    },
+)
+
+ARGO_HUMANOID_DCMOTOR_CFG = ARGO_HUMANOID_CFG.replace(
+    actuators={
+        "legs": DCMotorCfg(
+            joint_names_expr=[".*_hip_roll", ".*_hip_pitch", ".*_knee_pitch"],
+            actuator_effort_limit=3.43,   # HTD-35H stall torque (~35 kg*cm)
+            joint_effort_limit=3.43,
+            saturation_effort=3.43,       # Zero-speed stall torque
+            actuator_velocity_limit=5.2,  # HTD-35H no-load speed (~0.20 s / 60 deg)
+            joint_velocity_limit=5.2,
+            stiffness=20.0,               # N*m / rad
+            damping=1.0,                  # N*m*s / rad
+            armature=0.005,
+        ),
+        "ankles": DCMotorCfg(
+            joint_names_expr=[".*_ankle_pitch", ".*_ankle_roll"],
+            actuator_effort_limit=3.43,
+            joint_effort_limit=3.43,
+            saturation_effort=3.43,
+            actuator_velocity_limit=5.2,
+            joint_velocity_limit=5.2,
+            stiffness=10.0,               # Softer for 1.72 g ankle_u_joint stability
             damping=0.5,
             armature=0.005,
         ),

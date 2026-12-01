@@ -40,3 +40,27 @@ class PPORunnerCfg(RslRlOnPolicyRunnerCfg):
         desired_kl=0.01,
         max_grad_norm=1.0,
     )
+
+
+@configclass
+class HighStridePPORunnerCfg(PPORunnerCfg):
+    max_iterations = 800
+    experiment_name = "argo_locomotion_high_stride"
+
+
+@configclass
+class JumpPPORunnerCfg(PPORunnerCfg):
+    max_iterations = 800
+    experiment_name = "argo_jump"
+
+
+@configclass
+class WindPPORunnerCfg(PPORunnerCfg):
+    max_iterations = 800
+    experiment_name = "argo_locomotion_wind"
+
+
+@configclass
+class DCMotorPPORunnerCfg(PPORunnerCfg):
+    max_iterations = 800
+    experiment_name = "argo_locomotion_dcmotor"

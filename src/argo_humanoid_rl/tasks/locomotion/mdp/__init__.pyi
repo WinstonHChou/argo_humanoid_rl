@@ -4,11 +4,30 @@
 # SPDX-License-Identifier: BSD-3-Clause
 
 __all__ = [
+    "ang_vel_z_l2",
+    "apply_horizontal_wind",
+    "base_height_above",
+    "both_feet_airborne",
+    "both_feet_height",
     "feet_air_time_positive_biped",
+    "feet_clearance",
     "feet_slide",
+    "joint_vel_limit_excess",
+    "lin_vel_xy_l2",
 ]
 
 # Forward stable MDP terms lazily, then override with environment-specific terms below.
 from isaaclab.envs.mdp import *  # noqa: F401, F403
 
-from .rewards import feet_air_time_positive_biped, feet_slide
+from .events import apply_horizontal_wind
+from .rewards import (
+    ang_vel_z_l2,
+    base_height_above,
+    both_feet_airborne,
+    both_feet_height,
+    feet_air_time_positive_biped,
+    feet_clearance,
+    feet_slide,
+    joint_vel_limit_excess,
+    lin_vel_xy_l2,
+)

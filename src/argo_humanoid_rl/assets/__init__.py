@@ -10,6 +10,11 @@ from pathlib import Path
 ARGO_HUMANOID_RL_ASSETS_DIR = Path(__file__).resolve().parent / "data"
 """Path to project-owned asset data."""
 
-from .argo_humanoid_cfg import ARGO_HUMANOID_CFG, ARGO_HUMANOID_USD_PATH
+from .argo_humanoid_cfg import ARGO_HUMANOID_CFG, ARGO_HUMANOID_DCMOTOR_CFG, ARGO_HUMANOID_USD_PATH
 
-__all__ = ["ARGO_HUMANOID_RL_ASSETS_DIR", "ARGO_HUMANOID_CFG", "ARGO_HUMANOID_USD_PATH"]
+__all__ = [
+    "ARGO_HUMANOID_RL_ASSETS_DIR",
+    "ARGO_HUMANOID_CFG",
+    "ARGO_HUMANOID_DCMOTOR_CFG",
+    "ARGO_HUMANOID_USD_PATH",
+]
