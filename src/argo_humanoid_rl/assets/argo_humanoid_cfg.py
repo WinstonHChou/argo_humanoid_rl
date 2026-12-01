@@ -8,7 +8,7 @@ import isaaclab.sim as sim_utils
 from isaaclab.actuators import ImplicitActuatorCfg
 from isaaclab.assets.articulation import ArticulationCfg
 
-_DEFAULT_USD = Path(__file__).resolve().parents[5] / "robot.usda"
+_DEFAULT_USD = Path(__file__).resolve().parents[5] / "assets" / "usd" / "robot.usda"
 ARGO_HUMANOID_USD_PATH = os.environ.get("ARGO_USD_PATH", str(_DEFAULT_USD))
 
 ARGO_HUMANOID_CFG = ArticulationCfg(
