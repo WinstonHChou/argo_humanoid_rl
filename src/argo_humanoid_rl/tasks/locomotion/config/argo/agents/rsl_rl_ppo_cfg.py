@@ -64,3 +64,10 @@ class WindPPORunnerCfg(PPORunnerCfg):
 class DCMotorPPORunnerCfg(PPORunnerCfg):
     max_iterations = 800
     experiment_name = "argo_locomotion_dcmotor"
+
+
+@configclass
+class SideWalkDCMotorPPORunnerCfg(PPORunnerCfg):
+    max_iterations = 800
+    experiment_name = "argo_locomotion_sidewalk_dcmotor"
+

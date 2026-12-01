@@ -66,3 +66,15 @@ gym.register(
         "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:DCMotorPPORunnerCfg",
     },
 )
+
+gym.register(
+    id="ArgoHumanoidRl-Locomotion-Argo-SideWalk",
+    entry_point="isaaclab.envs:ManagerBasedRLEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.variants_cfg:SideWalkDCMotorLocomotionEnvCfg",
+        "default_agent": "rsl_rl",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:SideWalkDCMotorPPORunnerCfg",
+    },
+)
+

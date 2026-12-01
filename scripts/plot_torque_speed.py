@@ -24,10 +24,12 @@ NON_ANKLE = [
 ]
 
 PANELS = [
-    ("baseline_walk", "1. Baseline Walk (ImplicitActuator, vx=0.50 m/s)", "#1f77b4"),
-    ("high_stride_walk", "2. High-Stride Walk (ImplicitActuator, vx=0.75 m/s)", "#2ca02c"),
-    ("vertical_jump", "3. Vertical Jump (ImplicitActuator, in-place)", "#ff7f0e"),
-    ("dcmotor_walk", "4. HTD-35H Restrained Walk (DCMotorCfg, vx=0.40 m/s)", "#9467bd"),
+    ("baseline_walk", "1. Baseline Walk (Implicit, vx=0.50 m/s)", "#1f77b4"),
+    ("high_stride_walk", "2. High-Stride Walk (Implicit, vx=0.75 m/s)", "#2ca02c"),
+    ("vertical_jump", "3. Vertical Jump (Implicit, in-place)", "#ff7f0e"),
+    ("wind_walk", "4. Wind Walk (Implicit, ±4 N gusts)", "#9467bd"),
+    ("dcmotor_walk", "5. HTD-35H Forward Walk (DCMotor, vx=0.40 m/s)", "#17becf"),
+    ("sidewalk_dcmotor", "6. HTD-35H Side-Walk (DCMotor, vy=0.65 m/s)", "#e377c2"),
 ]
 
 
@@ -66,10 +68,10 @@ def main() -> None:
     out_dir = Path("outputs/plots")
     available = [(k, title, col) for (k, title, col) in PANELS if (out_dir / f"{k}_telemetry.npz").exists()]
 
-    plt.rcParams.update({"font.size": 10, "axes.grid": True, "grid.alpha": 0.3})
-    ncols = 2
-    nrows = (len(available) + 1) // 2
-    fig, axes = plt.subplots(nrows, ncols, figsize=(13.5, 4.8 * nrows))
+    plt.rcParams.update({"font.size": 9.5, "axes.grid": True, "grid.alpha": 0.3})
+    ncols = 3 if len(available) >= 5 else 2
+    nrows = (len(available) + ncols - 1) // ncols
+    fig, axes = plt.subplots(nrows, ncols, figsize=(5.8 * ncols, 4.7 * nrows))
     axes = np.atleast_1d(axes).ravel()
 
     print(f"{'Experiment':<20} {'In Envelope':>12} {'Speed <=5.2':>12} {'Peak |qd|':>10} {'Peak Mech P (W)':>16}")

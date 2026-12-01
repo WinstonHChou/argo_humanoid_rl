@@ -282,8 +282,10 @@ def main() -> None:
         axes2[1].plot(times, root_vel_log[:, env_idx, 0], label="vx (forward)", lw=1.7)
         axes2[1].plot(times, root_vel_log[:, env_idx, 1], label="vy (lateral)", lw=1.4, alpha=0.8)
         axes2[1].plot(times, root_vel_log[:, env_idx, 2], label="vz (vertical)", lw=1.4, alpha=0.8)
-        if args.cmd_vx is not None:
+        if args.cmd_vx is not None and abs(args.cmd_vx) > 1e-6:
             axes2[1].axhline(args.cmd_vx, color="#1f77b4", ls="--", lw=1.2, label=f"cmd vx ({args.cmd_vx:.2f} m/s)")
+        if args.cmd_vy is not None and abs(args.cmd_vy) > 1e-6:
+            axes2[1].axhline(args.cmd_vy, color="#ff7f0e", ls="--", lw=1.2, label=f"cmd vy ({args.cmd_vy:.2f} m/s)")
         axes2[1].set_ylabel("Base Linear Vel (m/s)")
         axes2[1].legend(loc="upper right", ncol=2, fontsize=8.5)
 

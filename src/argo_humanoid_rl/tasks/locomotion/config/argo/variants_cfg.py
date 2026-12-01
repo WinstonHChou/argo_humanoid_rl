@@ -239,3 +239,41 @@ class DCMotorLocomotionEnvCfg(LocomotionEnvCfg):
         self.commands.base_velocity.ranges.lin_vel_x = (-0.25, 0.40)
         self.commands.base_velocity.ranges.lin_vel_y = (-0.15, 0.15)
         self.commands.base_velocity.ranges.ang_vel_z = (-0.4, 0.4)
+
+
+##
+# Variant 5: Lateral Side-Walking with HTD-35H DC Motor Model
+##
+
+
+@configclass
+class SideWalkDCMotorRewardsCfg(DCMotorRewardsCfg):
+    """Rewards for fast lateral side-walking under HTD-35H DC motor limits.
+
+    Removes hip_roll and ankle_roll deviation penalties so the frontal-plane abduction joints
+    can swing freely up to their 50 deg outward mechanical stops.
+    """
+
+    track_lin_vel_xy_exp = RewTerm(
+        func=mdp.track_lin_vel_xy_exp,
+        weight=2.0,
+        params={"command_name": "base_velocity", "std": 0.30},
+    )
+    joint_deviation_hip = None
+    joint_deviation_ankles = None
+
+
+@configclass
+class SideWalkDCMotorLocomotionEnvCfg(DCMotorLocomotionEnvCfg):
+    """Lateral side-walking gait with HTD-35H DC motor curve (3.43 N*m stall, 5.2 rad/s no-load)."""
+
+    rewards: SideWalkDCMotorRewardsCfg = SideWalkDCMotorRewardsCfg()
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        self.actions.joint_pos.scale = 0.35
+        self.commands.base_velocity.rel_standing_envs = 0.05
+        self.commands.base_velocity.ranges.lin_vel_x = (-0.10, 0.10)
+        self.commands.base_velocity.ranges.lin_vel_y = (-0.70, 0.70)
+        self.commands.base_velocity.ranges.ang_vel_z = (-0.30, 0.30)
+
