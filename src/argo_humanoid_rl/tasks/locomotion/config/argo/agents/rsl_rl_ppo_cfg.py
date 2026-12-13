@@ -71,3 +71,22 @@ class SideWalkDCMotorPPORunnerCfg(PPORunnerCfg):
     max_iterations = 800
     experiment_name = "argo_locomotion_sidewalk_dcmotor"
 
+
+@configclass
+class DamagedPPORunnerCfg(PPORunnerCfg):
+    max_iterations = 700
+    experiment_name = "argo_locomotion_damaged"
+
+
+@configclass
+class EcoBalancedPPORunnerCfg(PPORunnerCfg):
+    max_iterations = 700
+    experiment_name = "argo_locomotion_eco_balanced"
+
+
+@configclass
+class EcoMaxPPORunnerCfg(PPORunnerCfg):
+    max_iterations = 700
+    experiment_name = "argo_locomotion_eco_max"
+
+

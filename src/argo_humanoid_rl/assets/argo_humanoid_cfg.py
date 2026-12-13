@@ -90,3 +90,41 @@ ARGO_HUMANOID_DCMOTOR_CFG = ARGO_HUMANOID_CFG.replace(
         ),
     },
 )
+
+ARGO_HUMANOID_DAMAGED_CFG = ARGO_HUMANOID_DCMOTOR_CFG.replace(
+    actuators={
+        "legs_healthy": DCMotorCfg(
+            joint_names_expr=[".*_hip_roll", ".*_hip_pitch", "right_knee_pitch"],
+            actuator_effort_limit=3.43,
+            joint_effort_limit=3.43,
+            saturation_effort=3.43,
+            actuator_velocity_limit=5.2,
+            joint_velocity_limit=5.2,
+            stiffness=20.0,
+            damping=1.0,
+            armature=0.005,
+        ),
+        "dead_left_knee": DCMotorCfg(
+            joint_names_expr=["left_knee_pitch"],
+            actuator_effort_limit=1.0e-4,  # Effectively 0 N*m (MJWarp requires actfrcrange[0] < [1])
+            joint_effort_limit=1.0e-4,
+            saturation_effort=1.0e-4,
+            actuator_velocity_limit=5.2,
+            joint_velocity_limit=5.2,
+            stiffness=0.0,
+            damping=0.05,                  # Tiny passive gearbox friction only
+            armature=0.005,
+        ),
+        "ankles": DCMotorCfg(
+            joint_names_expr=[".*_ankle_pitch", ".*_ankle_roll"],
+            actuator_effort_limit=3.43,
+            joint_effort_limit=3.43,
+            saturation_effort=3.43,
+            actuator_velocity_limit=5.2,
+            joint_velocity_limit=5.2,
+            stiffness=10.0,
+            damping=0.5,
+            armature=0.005,
+        ),
+    },
+)

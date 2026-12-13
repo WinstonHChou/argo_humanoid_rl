@@ -147,3 +147,28 @@ def joint_vel_limit_excess(
     asset: Articulation = env.scene[asset_cfg.name]
     excess = torch.abs(asset.data.joint_vel.torch[:, asset_cfg.joint_ids]) - max_vel
     return torch.sum(torch.clamp(excess, min=0.0, max=2.0), dim=1)
+
+
+def mechanical_power_l1(
+    env: ManagerBasedRLEnv,
+    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+) -> torch.Tensor:
+    """Penalize total absolute mechanical power sum(|tau_i * qdot_i|) across joints (Watts)."""
+    asset: Articulation = env.scene[asset_cfg.name]
+    torque = asset.data.applied_torque.torch[:, asset_cfg.joint_ids]
+    vel = asset.data.joint_vel.torch[:, asset_cfg.joint_ids]
+    return torch.sum(torch.abs(torque * vel), dim=1)
+
+
+def feet_impact_force(
+    env: ManagerBasedRLEnv,
+    threshold: float,
+    sensor_cfg: SceneEntityCfg,
+) -> torch.Tensor:
+    """Penalize peak foot ground reaction force exceeding ``threshold`` (Newtons)."""
+    contact_sensor: ContactSensor = env.scene.sensors[sensor_cfg.name]
+    net_forces = contact_sensor.data.net_normal_forces_w_history.torch[:, :, sensor_cfg.body_ids]
+    peak_force = net_forces.norm(dim=-1).max(dim=1)[0]
+    excess = torch.clamp(peak_force - threshold, min=0.0)
+    return torch.sum(excess, dim=1)
+

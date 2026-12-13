@@ -11,9 +11,11 @@ __all__ = [
     "both_feet_height",
     "feet_air_time_positive_biped",
     "feet_clearance",
+    "feet_impact_force",
     "feet_slide",
     "joint_vel_limit_excess",
     "lin_vel_xy_l2",
+    "mechanical_power_l1",
 ]
 
 # Forward stable MDP terms lazily, then override with environment-specific terms below.
@@ -27,7 +29,9 @@ from .rewards import (
     both_feet_height,
     feet_air_time_positive_biped,
     feet_clearance,
+    feet_impact_force,
     feet_slide,
     joint_vel_limit_excess,
     lin_vel_xy_l2,
+    mechanical_power_l1,
 )
