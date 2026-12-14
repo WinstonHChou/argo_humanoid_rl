@@ -136,6 +136,15 @@ def export_checkpoint(
         ts_out = traced(test_obs)
         max_ts_err = float((ref - ts_out).abs().max().item())
 
+    # Execute the ONNX graph as well as checking its structure. This does not
+    # replace verification on the Jetson's ONNX Runtime build.
+    from onnx.reference import ReferenceEvaluator
+
+    onnx_out = ReferenceEvaluator(onnx_model).run(None, {"obs": test_obs.numpy()})[0]
+    max_onnx_err = float((ref - torch.from_numpy(onnx_out)).abs().max())
+    torch.testing.assert_close(torch.from_numpy(onnx_out), ref, atol=1e-4, rtol=1e-5)
+    torch.testing.assert_close(ts_out, ref)
+
     # Write deployment contract metadata JSON
     meta = {
         "task": task_name,
@@ -169,10 +178,18 @@ def export_checkpoint(
         },
         "verification": {
             "onnx_checker_passed": True,
+            "onnx_reference_max_abs_err": max_onnx_err,
             "torchscript_max_abs_err": max_ts_err,
             "test_zero_obs_action": [round(float(x), 6) for x in model(dummy_obs)[0].tolist()],
         },
     }
+    if "Sim2RealV2" in task_name:
+        meta["action_clip"] = 4.0
+        meta["action_formula"] = "q_requested = default_joint_pos + 0.25 * clip(actions,-4,4)"
+        meta["obs_layout"][-1]["units"] = "previous action clipped to +/-4 before slew and workspace projection; zero at reset"
+        meta["hardware_limits"].update(max_step_rad=0.35, command_time_ms=0, ankle_projection="Argo CAD + EEPROM radial, 14 iterations")
+        if task_name.endswith("-Stand"):
+            meta["hardware_limits"]["command_ranges"] = dict.fromkeys(("lin_vel_x", "lin_vel_y", "ang_vel_z"), [0., 0.])
     meta_path = output_onnx.with_suffix(".json")
     meta_path.write_text(json.dumps(meta, indent=2) + "\n")
 

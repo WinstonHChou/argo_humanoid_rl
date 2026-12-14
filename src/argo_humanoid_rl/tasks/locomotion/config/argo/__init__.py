@@ -122,4 +122,16 @@ gym.register(
     },
 )
 
+for suffix, prefix in (("", "V2"), ("-Stand", "Stand")):
+    gym.register(
+        id=f"ArgoHumanoidRl-Locomotion-Argo-Sim2RealV2{suffix}",
+        entry_point="isaaclab.envs:ManagerBasedRLEnv",
+        disable_env_checker=True,
+        kwargs={
+            "env_cfg_entry_point": f"{__name__}.v2_cfg:{prefix}EnvCfg",
+            "default_agent": "rsl_rl",
+            "rsl_rl_cfg_entry_point": f"{__name__}.v2_cfg:{prefix}RunnerCfg",
+        },
+    )
+
 
