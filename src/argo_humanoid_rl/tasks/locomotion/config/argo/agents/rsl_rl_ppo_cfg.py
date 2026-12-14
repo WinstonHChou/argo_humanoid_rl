@@ -90,3 +90,10 @@ class EcoMaxPPORunnerCfg(PPORunnerCfg):
     experiment_name = "argo_locomotion_eco_max"
 
 
+@configclass
+class Sim2RealPPORunnerCfg(PPORunnerCfg):
+    max_iterations = 1000
+    save_interval = 100
+    experiment_name = "argo_locomotion_sim2real"
+
+

@@ -128,3 +128,35 @@ ARGO_HUMANOID_DAMAGED_CFG = ARGO_HUMANOID_DCMOTOR_CFG.replace(
         ),
     },
 )
+
+# Bench-calibrated sim-to-real config for 30 Hz control (sim.dt = 1/240 s, decimation = 8):
+# - Direct-drive (hip/knee): peak 2.66 rad/s, tau = 63.8 ms, <3% overshoot, <1 deg crouch sag @ 12.1 V
+# - Parallel ankles: peak 1.89 rad/s (1.41x CAD Jacobian), tau = 58.9 ms, <1% overshoot, <0.3 deg sag
+# - Command delay (1..2 control steps = 33.3..66.7 ms) is applied by DelayedJointPositionActionCfg
+#   so DCMotorCfg stays 100% Newton-native inside the CUDA graph.
+ARGO_HUMANOID_SIM2REAL_CFG = ARGO_HUMANOID_CFG.replace(
+    actuators={
+        "legs": DCMotorCfg(
+            joint_names_expr=[".*_hip_roll", ".*_hip_pitch", ".*_knee_pitch"],
+            actuator_effort_limit=3.43,
+            joint_effort_limit=3.43,
+            saturation_effort=3.43,
+            actuator_velocity_limit=2.66,
+            joint_velocity_limit=2.66,
+            stiffness=35.0,
+            damping=2.0,
+            armature=0.01,
+        ),
+        "ankles": DCMotorCfg(
+            joint_names_expr=[".*_ankle_pitch", ".*_ankle_roll"],
+            actuator_effort_limit=3.43,
+            joint_effort_limit=3.43,
+            saturation_effort=3.43,
+            actuator_velocity_limit=1.89,
+            joint_velocity_limit=1.89,
+            stiffness=22.0,
+            damping=1.3,
+            armature=0.01,
+        ),
+    },
+)

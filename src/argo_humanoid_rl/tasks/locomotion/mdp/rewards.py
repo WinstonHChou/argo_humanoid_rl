@@ -172,3 +172,16 @@ def feet_impact_force(
     excess = torch.clamp(peak_force - threshold, min=0.0)
     return torch.sum(excess, dim=1)
 
+
+def stand_still_joint_deviation(
+    env: ManagerBasedRLEnv,
+    command_name: str,
+    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+) -> torch.Tensor:
+    """Penalize deviating from default crouch pose when commanded to stand still."""
+    asset: Articulation = env.scene[asset_cfg.name]
+    angle_err = asset.data.joint_pos.torch[:, asset_cfg.joint_ids] - asset.data.default_joint_pos.torch[:, asset_cfg.joint_ids]
+    cmd = env.command_manager.get_command(command_name)
+    is_standing = (torch.norm(cmd[:, :2], dim=1) < 0.03) & (torch.abs(cmd[:, 2]) < 0.03)
+    return torch.sum(torch.abs(angle_err), dim=1) * is_standing.float()
+

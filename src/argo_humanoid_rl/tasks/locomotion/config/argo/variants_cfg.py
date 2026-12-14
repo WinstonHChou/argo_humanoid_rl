@@ -6,17 +6,24 @@
 """Alternative locomotion gait, jumping goal, and wind disturbance environment configs for Argo."""
 
 from isaaclab.managers import EventTermCfg as EventTerm
+from isaaclab.managers import ObservationTermCfg as ObsTerm
 from isaaclab.managers import RewardTermCfg as RewTerm
 from isaaclab.managers import SceneEntityCfg
 from isaaclab.utils import configclass
+from isaaclab.utils.noise import UniformNoiseCfg as Unoise
 
-from argo_humanoid_rl.assets import ARGO_HUMANOID_DAMAGED_CFG, ARGO_HUMANOID_DCMOTOR_CFG
+from argo_humanoid_rl.assets import (
+    ARGO_HUMANOID_DAMAGED_CFG,
+    ARGO_HUMANOID_DCMOTOR_CFG,
+    ARGO_HUMANOID_SIM2REAL_CFG,
+)
 
 from ... import mdp
 from .env_cfg import (
     CommandsCfg,
     EventCfg,
     LocomotionEnvCfg,
+    ObservationsCfg,
     RewardsCfg,
 )
 
@@ -345,5 +352,195 @@ class EcoMaxLocomotionEnvCfg(DCMotorLocomotionEnvCfg):
     """High-efficiency, low-impact multi-objective HTD-35H walking."""
 
     rewards: EcoMaxRewardsCfg = EcoMaxRewardsCfg()
+
+
+##
+# Variant 8: Bench-Calibrated 30 Hz Sim-to-Real Deployment Policy
+##
+
+
+@configclass
+class Sim2RealObservationsCfg(ObservationsCfg):
+    """Observations calibrated to bench-measured BNO085 @ 50 Hz + raw 30 Hz dq/dt noise."""
+
+    @configclass
+    class PolicyCfg(ObservationsCfg.PolicyCfg):
+        # Active hold BNO085 std: gyro <= 0.005 rad/s, proj_grav <= 0.004 (margins cover impact vibration & mount tilt)
+        base_ang_vel = ObsTerm(func=mdp.base_ang_vel, noise=Unoise(n_min=-0.05, n_max=0.05))
+        projected_gravity = ObsTerm(func=mdp.projected_gravity, noise=Unoise(n_min=-0.025, n_max=0.025))
+        velocity_commands = ObsTerm(func=mdp.generated_commands, params={"command_name": "base_velocity"})
+        # Servo encoder tick (0.24 deg) + deadband (0.47 deg avg, 0.85 deg worst = 0.015 rad)
+        joint_pos = ObsTerm(func=mdp.joint_pos_rel, noise=Unoise(n_min=-0.015, n_max=0.015))
+        # Raw 30 Hz dq/dt stationary std: 0.03-0.12 rad/s (0.20 rad/s covers moving quantization)
+        joint_vel = ObsTerm(func=mdp.joint_vel_rel, noise=Unoise(n_min=-0.20, n_max=0.20))
+        actions = ObsTerm(func=mdp.last_action)
+
+    policy: PolicyCfg = PolicyCfg()
+
+
+@configclass
+class Sim2RealEventCfg(EventCfg):
+    """Domain randomization grounded in bench measurements (mass matched, CoM unmeasured, 12.1 V bus)."""
+
+    physics_material = EventTerm(
+        func=mdp.randomize_rigid_body_material,
+        mode="startup",
+        params={
+            "asset_cfg": SceneEntityCfg("robot", body_names=[".*_feet"]),
+            "static_friction_range": (0.5, 1.1),
+            "dynamic_friction_range": (0.45, 1.0),
+            "restitution_range": (0.0, 0.0),
+            "num_buckets": 64,
+            "make_consistent": True,
+        },
+    )
+
+    add_base_mass = EventTerm(
+        func=mdp.randomize_rigid_body_mass,
+        mode="startup",
+        params={
+            "asset_cfg": SceneEntityCfg("robot", body_names=["torso"]),
+            "mass_distribution_params": (-0.10, 0.20),
+            "operation": "add",
+            "recompute_inertia": True,
+        },
+    )
+
+    actuator_gains = EventTerm(
+        func=mdp.randomize_actuator_gains,
+        mode="startup",
+        params={
+            "asset_cfg": SceneEntityCfg("robot", joint_names=[".*"]),
+            "stiffness_distribution_params": (0.85, 1.15),
+            "damping_distribution_params": (0.85, 1.15),
+            "operation": "scale",
+        },
+    )
+
+    com_bias_torque = EventTerm(
+        func=mdp.apply_torso_com_bias,
+        mode="reset",
+        params={
+            "asset_cfg": SceneEntityCfg("robot", body_names=["torso"]),
+            "torque_xy_range": (-0.15, 0.15),  # Emulates ~±1.5 cm unmeasured torso CoM offset safely on MJWarp
+        },
+    )
+
+    reset_robot_joints = EventTerm(
+        func=mdp.reset_joints_by_offset,
+        mode="reset",
+        params={
+            "asset_cfg": SceneEntityCfg("robot", joint_names=[".*"]),
+            "position_range": (-0.08, 0.08),
+            "velocity_range": (0.0, 0.0),
+        },
+    )
+
+    push_robot = EventTerm(
+        func=mdp.push_by_setting_velocity,
+        mode="interval",
+        interval_range_s=(8.0, 12.0),
+        params={
+            "velocity_range": {"x": (-0.20, 0.20), "y": (-0.20, 0.20)},
+        },
+    )
+
+
+@configclass
+class Sim2RealRewardsCfg(EcoBalancedRewardsCfg):
+    """Hardware-friendly 30 Hz walking rewards respecting measured 2.66 / 1.89 rad/s servo limits."""
+
+    track_lin_vel_xy_exp = RewTerm(
+        func=mdp.track_lin_vel_xy_exp,
+        weight=1.5,
+        params={"command_name": "base_velocity", "std": 0.20},
+    )
+    track_ang_vel_z_exp = RewTerm(
+        func=mdp.track_ang_vel_z_exp,
+        weight=0.75,
+        params={"command_name": "base_velocity", "std": 0.25},
+    )
+    feet_air_time = RewTerm(
+        func=mdp.feet_air_time_positive_biped,
+        weight=0.6,
+        params={
+            "command_name": "base_velocity",
+            "sensor_cfg": SceneEntityCfg("contact_forces", body_names=["left_feet", "right_feet"], preserve_order=True),
+            "threshold": 0.35,
+        },
+    )
+    feet_slide = RewTerm(
+        func=mdp.feet_slide,
+        weight=-0.3,
+        params={
+            "sensor_cfg": SceneEntityCfg("contact_forces", body_names=["left_feet", "right_feet"], preserve_order=True),
+            "asset_cfg": SceneEntityCfg("robot", body_names=["left_feet", "right_feet"], preserve_order=True),
+        },
+    )
+    flat_orientation_l2 = RewTerm(func=mdp.flat_orientation_l2, weight=-2.0)
+    action_rate_l2 = RewTerm(func=mdp.action_rate_l2, weight=-0.03)
+    stand_still = RewTerm(
+        func=mdp.stand_still_joint_deviation,
+        weight=-0.5,
+        params={"command_name": "base_velocity"},
+    )
+    # Replace generic 4.4 rad/s cap with per-group measured slew margins (2.66 / 1.89 rad/s peak)
+    dof_vel_limits = None
+    dof_vel_limits_legs = RewTerm(
+        func=mdp.joint_vel_limit_excess,
+        weight=-2.0,
+        params={
+            "max_vel": 2.1,
+            "asset_cfg": SceneEntityCfg("robot", joint_names=[".*_hip_roll", ".*_hip_pitch", ".*_knee_pitch"]),
+        },
+    )
+    dof_vel_limits_ankles = RewTerm(
+        func=mdp.joint_vel_limit_excess,
+        weight=-2.0,
+        params={
+            "max_vel": 1.5,
+            "asset_cfg": SceneEntityCfg("robot", joint_names=[".*_ankle_pitch", ".*_ankle_roll"]),
+        },
+    )
+
+
+@configclass
+class Sim2RealActionsCfg:
+    """30 Hz joint position actions with randomized 1..2 control-step delay (33.3..66.7 ms)."""
+
+    joint_pos = mdp.DelayedJointPositionActionCfg(
+        asset_name="robot",
+        joint_names=[".*"],
+        scale=0.25,
+        use_default_offset=True,
+        min_delay=1,
+        max_delay=2,
+    )
+
+
+@configclass
+class Sim2RealLocomotionEnvCfg(LocomotionEnvCfg):
+    """30 Hz bench-calibrated sim-to-real bipedal locomotion environment for physical Argo."""
+
+    actions: Sim2RealActionsCfg = Sim2RealActionsCfg()
+    observations: Sim2RealObservationsCfg = Sim2RealObservationsCfg()
+    events: Sim2RealEventCfg = Sim2RealEventCfg()
+    rewards: Sim2RealRewardsCfg = Sim2RealRewardsCfg()
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        # Exact 30.0 Hz control rate with 240 Hz physics (explicit PD stability on light ankle links)
+        self.sim.dt = 1 / 240
+        self.decimation = 8
+        self.sim.render_interval = self.decimation
+        if self.scene.contact_forces is not None:
+            self.scene.contact_forces.update_period = self.sim.dt
+            self.scene.contact_forces.history_length = self.decimation
+        self.scene.robot = ARGO_HUMANOID_SIM2REAL_CFG.replace(prim_path="{ENV_REGEX_NS}/Robot")
+        self.actions.joint_pos.scale = 0.25
+        self.commands.base_velocity.rel_standing_envs = 0.15
+        self.commands.base_velocity.ranges.lin_vel_x = (-0.20, 0.30)
+        self.commands.base_velocity.ranges.lin_vel_y = (-0.15, 0.15)
+        self.commands.base_velocity.ranges.ang_vel_z = (-0.35, 0.35)
 
 

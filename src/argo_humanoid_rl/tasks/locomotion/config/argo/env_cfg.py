@@ -45,7 +45,7 @@ class LocomotionPhysicsCfg(PresetCfg):
     newton_mjwarp: NewtonCfg = NewtonCfg(
         solver_cfg=MJWarpSolverCfg(
             njmax=120,
-            nconmax=24,
+            nconmax=32,
             cone="pyramidal",
             impratio=1,
             integrator="implicitfast",

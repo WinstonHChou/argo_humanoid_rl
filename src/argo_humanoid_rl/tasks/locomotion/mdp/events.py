@@ -43,3 +43,33 @@ def apply_horizontal_wind(
         body_ids=asset_cfg.body_ids,
         env_ids=env_ids,
     )
+
+
+def apply_torso_com_bias(
+    env: ManagerBasedEnv,
+    env_ids: torch.Tensor | slice,
+    torque_xy_range: tuple[float, float] = (-0.15, 0.15),
+    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot", body_names=["torso"]),
+) -> None:
+    """Apply a constant roll/pitch bias torque on the torso to emulate a small CoM offset.
+
+    On a ~1.0 kg torso, ±0.15 N*m matches a ±1.5 cm horizontal CoM shift while avoiding
+    MJWarp's known instability with runtime ``body_ipos`` mutations.
+    """
+    asset: Articulation = env.scene[asset_cfg.name]
+    if env_ids is None:
+        env_ids = slice(None)
+    num_bodies = asset.num_bodies if isinstance(asset_cfg.body_ids, slice) else len(asset_cfg.body_ids)
+    num_envs = len(range(env.num_envs)[env_ids]) if isinstance(env_ids, slice) else len(env_ids)
+
+    forces = torch.zeros((num_envs, num_bodies, 3), device=asset.device)
+    torques = torch.zeros((num_envs, num_bodies, 3), device=asset.device)
+    torques[:, :, 0] = math_utils.sample_uniform(*torque_xy_range, (num_envs, num_bodies), asset.device)
+    torques[:, :, 1] = math_utils.sample_uniform(*torque_xy_range, (num_envs, num_bodies), asset.device)
+
+    asset.permanent_wrench_composer.set_forces_and_torques_index(
+        forces=forces,
+        torques=torques,
+        body_ids=asset_cfg.body_ids,
+        env_ids=env_ids,
+    )
