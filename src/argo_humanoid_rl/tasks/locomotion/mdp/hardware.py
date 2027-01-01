@@ -72,12 +72,22 @@ class HardwareAction(JointPositionAction):
     def apply_actions(self):
         self._asset.set_joint_position_target_index(target=self.target, joint_ids=self._joint_ids)
 
+    def _fresh_mask(self, value, step):
+        return torch.rand_like(value) >= self.cfg.drop_prob
+
+    def _encoder_value(self):
+        return self._asset.data.joint_pos.torch + self.bias
+
+    def imu_values(self):
+        data = self._asset.data
+        return data.root_ang_vel_b.torch, data.projected_gravity_b.torch
+
     def sample(self, step, dt):
         # Encoder and command use the same static zero. Approximate the pitch/roll
         # encoder resolution via neutral Jacobian; this is not a linkage dynamics model.
-        value = self._asset.data.joint_pos.torch + self.bias
+        value = self._encoder_value()
         value = torch.round(value / self.tick) * self.tick
-        fresh = torch.rand_like(value) >= self.cfg.drop_prob
+        fresh = self._fresh_mask(value, step)
         for k in (3, 8):
             fresh[:, k : k + 2] = fresh[:, k : k + 2].all(1, keepdim=True)
         first = self.sampled < 0
@@ -105,8 +115,9 @@ def hardware_obs(env):
     term = env.action_manager.get_term("joint_pos")
     term.sample(env.common_step_counter, env.step_dt)
     data = env.scene["robot"].data
-    gyro = quat_apply(term.mount, data.root_ang_vel_b.torch)
-    gravity = quat_apply(term.mount, data.projected_gravity_b.torch)
+    angular, vertical = term.imu_values()
+    gyro = quat_apply(term.mount, angular)
+    gravity = quat_apply(term.mount, vertical)
     gyro = gyro + torch.randn_like(gyro) * 0.005
     gravity = torch.nn.functional.normalize(gravity + torch.randn_like(gravity) * 0.004, dim=1)
     return torch.cat(

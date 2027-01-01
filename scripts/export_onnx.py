@@ -15,7 +15,6 @@ from pathlib import Path
 import onnx
 import torch
 import torch.nn as nn
-
 from rsl_rl.modules import EmpiricalNormalization
 
 CANONICAL_JOINT_NAMES = [
@@ -103,6 +102,48 @@ def export_checkpoint(
     model = ExportableArgoActor(actor_sd)
     model.eval()
 
+    compliance = task_name == 'ArgoHumanoidRl-Locomotion-Argo-Sim2RealV3.7E-Compliance'
+    cushion = compliance or task_name == 'ArgoHumanoidRl-Locomotion-Argo-Sim2RealV3.4G-Cushion'
+    if (model.obs_dim == 43) != cushion or (model.obs_dim in (41, 43)) != ('Sim2RealV3' in task_name):
+        raise ValueError('Actor width does not match the requested deployment contract')
+    period = 40
+    plateau = [0.15, 0.20] if task_name.endswith('V3.1') else [0.10, 0.25]
+    config_path = checkpoint_path.parent / 'params/env.yaml'
+    short_clock = task_name.endswith(('V3.2', 'V3.3A', 'V3.3B', 'V3.3C', 'V3.3C-Load', 'V3.3C-Comms', 'V3.3C-R'))
+    if cushion:
+        import yaml
+
+        cfg = yaml.load(config_path.read_text(), Loader=yaml.BaseLoader)
+        command = cfg['commands']['base_velocity']
+        plateau = list(map(float, command['ranges']['lin_vel_x']))
+        action_class = 'v37b_cfg:SupportAction' if compliance else 'v34g_cfg:ContactAction'
+        if compliance:
+            import hashlib
+
+            expected = 'd4d92e47100dbdc9678c398e1f513c8457c879bf1f165cfd6edbb936cdbce83b'
+            if (hashlib.sha256(checkpoint_path.read_bytes()).hexdigest() != expected
+                    or ckpt['iter'] != 6199 or 'initial_reserve' not in cfg['rewards']
+                    or not cfg['observations']['policy']['phase']['func'].endswith('v34c_cfg:startup_obs')
+                    or float(cfg['actions']['joint_pos']['scale']) != 0.25 or opset != 17):
+                raise ValueError('Expected the reviewed V3.7E 6199 checkpoint and fixed clock')
+        if not (command['class_type'].endswith('v34e_compact_cfg:CompactLaunch')
+                and cfg['actions']['joint_pos']['class_type'].endswith(action_class)
+                and plateau == [0.16, 0.20] and control_hz == 30 and action_scale == 0.25
+                and model.has_normalizer and model.action_dim == 10):
+            raise ValueError('Checkpoint or settings incompatible with fixed six-frame contract')
+        period = 30
+    if model.obs_dim == 41 and (config_path.exists() or short_clock):
+        import yaml
+
+        command = yaml.load(config_path.read_text(), Loader=yaml.BaseLoader)['commands']['base_velocity']
+        compact = command['class_type'].endswith((
+            ':CompactCommand', ':StraightCommand', ':ReciprocalCommand',
+            ':TransferCommand', ':VariableHoldCommand', ':BalancedCommand',
+        ))
+        if compact != short_clock:
+            raise ValueError('Task and checkpoint disagree about gait clock period')
+        period = 30 if compact else 40
+        plateau = list(map(float, command['ranges']['lin_vel_x']))
     output_onnx.parent.mkdir(parents=True, exist_ok=True)
     dummy_obs = torch.zeros(1, model.obs_dim, dtype=torch.float32)
 
@@ -183,13 +224,50 @@ def export_checkpoint(
             "test_zero_obs_action": [round(float(x), 6) for x in model(dummy_obs)[0].tolist()],
         },
     }
-    if "Sim2RealV2" in task_name:
+    if "Sim2RealV2" in task_name or "Sim2RealV3" in task_name:
         meta["action_clip"] = 4.0
         meta["action_formula"] = "q_requested = default_joint_pos + 0.25 * clip(actions,-4,4)"
         meta["obs_layout"][-1]["units"] = "previous action clipped to +/-4 before slew and workspace projection; zero at reset"
         meta["hardware_limits"].update(max_step_rad=0.35, command_time_ms=0, ankle_projection="Argo CAD + EEPROM radial, 14 iterations")
         if task_name.endswith("-Stand"):
             meta["hardware_limits"]["command_ranges"] = dict.fromkeys(("lin_vel_x", "lin_vel_y", "ang_vel_z"), [0., 0.])
+    if "Sim2RealV3" in task_name:
+        meta["hardware_limits"]["command_ranges"] = {
+            "lin_vel_x": [0., plateau[1]], "lin_vel_y": [0., 0.], "ang_vel_z": [0., 0.]
+        }
+        meta["obs_layout"].append({
+            "name": "gait_phase", "slice": [39, 41],
+            "units": f"[sin(2*pi*k/{period}), cos(2*pi*k/{period})] while vx>0, else [0,0]",
+        })
+        meta["gait_clock"] = {
+            "period_steps": period, "start_tick": 0, "reset_when": "vx <= 0",
+            "advance": "one tick per positive-command decision; first positive frame uses k=0",
+            "trained_plateau_m_s": plateau, "ramp_steps": [30, 45], "initial_hold_steps": 60,
+        }
+    if cushion:
+        import hashlib
+
+        meta['source_sha256'] = hashlib.sha256(checkpoint_path.read_bytes()).hexdigest()
+        meta['obs_layout'][-1]['units'] = '[sin, cos] from age 6 onward; both zero at rest and during preparation'
+        meta['obs_layout'].extend([
+            {'name': 'initiation_progress', 'slice': [41, 42], 'formula': 'clip((age+1)/36,0,1)'},
+            {'name': 'preparation', 'slice': [42, 43], 'formula': '1 if 0 <= age < 6 else 0'},
+        ])
+        meta['hardware_limits']['command_ranges']['lin_vel_x'] = [0.0, 0.18]
+        meta['gait_clock'].update(
+            preparation_steps=6, first_swing='left', progress_steps=36, initial_hold_steps=180,
+            advance='age starts at -1; increment once per positive vx decision, reset to -1 at vx <= 0',
+            phase_tick='(age - 6) % 30 if age >= 6, otherwise inactive',
+            qualified_plateau_m_s=0.18, qualified_ramp_steps=30,
+            reset_action_history_on_stop=False,
+        )
+        meta['parity_file'] = output_onnx.with_suffix('.parity.npz').name
+    if compliance:
+        meta['contract'] = 'argo.v37e.6199.fixed.left.v1'
+        meta['status'] = 'experimental; failed walking qualification; offline verification only'
+        meta['gait_clock']['adaptive'] = False
+        for field in ('plateau_m_s', 'ramp_steps'):
+            meta['gait_clock']['tested_' + field] = meta['gait_clock'].pop('qualified_' + field)
     meta_path = output_onnx.with_suffix(".json")
     meta_path.write_text(json.dumps(meta, indent=2) + "\n")
 

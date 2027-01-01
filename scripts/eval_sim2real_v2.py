@@ -24,11 +24,18 @@ def main():
     p.add_argument("--seconds", type=int, default=60)
     p.add_argument("--vx", type=float, default=0.0)
     p.add_argument("--push", action="store_true")
+    versions = p.add_mutually_exclusive_group()
+    versions.add_argument("--v3", action="store_true", help="Evaluate V3 standing, including its zero phase channels")
+    versions.add_argument("--v31", action="store_true", help="Evaluate V3.1 standing")
+    versions.add_argument('--v33c',action='store_true',help='Standing under V3.3C load and communication stress')
     p.add_argument("--count", type=int, default=256)
     add_launcher_args(p)
     a = p.parse_args()
     sys.argv = sys.argv[:1]
-    task = "ArgoHumanoidRl-Locomotion-Argo-Sim2RealV2"
+    if (a.v3 or a.v31 or a.v33c) and a.vx != 0:
+        p.error('Use diagnose_v2_gait.py --v3-checkpoint for ramped V3 walking')
+    version = '3.3C-Comms' if a.v33c else '3.1' if a.v31 else '3' if a.v3 else '2'
+    task = f'ArgoHumanoidRl-Locomotion-Argo-Sim2RealV{version}'
     cfg, _ = resolve_task_config(task, "rsl_rl_cfg_entry_point")
     cfg.seed = 151
     cfg.scene.num_envs = a.count
@@ -41,7 +48,7 @@ def main():
     c.ranges.lin_vel_y = c.ranges.ang_vel_z = (0.0, 0.0)
     c.resampling_time_range = (1000.0, 1000.0)
     c.debug_vis = False
-    out = Path("outputs/v2")
+    out = Path('outputs/v33c') if a.v33c else Path('outputs') / ('v' + version.replace('.', ''))
     out.mkdir(exist_ok=True, parents=True)
     with launch_simulation(cfg, a):
         env = gym.make(task, cfg=cfg)
