@@ -1,9 +1,24 @@
 # argo_humanoid_rl
 
-An installable downstream Isaac Lab task package with a standard uv `src` layout.
+Isaac Lab tasks for training and evaluating locomotion policies on [Argo](https://github.com/WinstonHChou/argo_humanoid), a 10-DOF biped.
 
-The registered tasks are:
-- `ArgoHumanoidRl-Locomotion-Argo`
+![Five poses of Argo’s USD model during a simulated forward step, sampled 0.2 seconds apart](docs/images/argo-gait.jpg)
+
+*Simulated forward gait · [V3.4G, checkpoint 5920](docs/v34g_predeployment.md). The poses are reconstructed from simulated joint and IMU observations and centered for comparison.*
+
+## From simulation to hardware
+
+![Four side views of the physical Argo robot shifting its weight and advancing the far foot](docs/images/argo-trial.jpg)
+
+*Physical test of the same policy. Argo advanced one foot but lost balance later in the trial.*
+
+The [standing and weight-transfer experiments](docs/v42c_neutral.md) isolate how Argo shifts its weight and returns to neutral before attempting another step.
+
+### Example tasks
+
+- `ArgoHumanoidRl-Locomotion-Argo` — baseline locomotion
+- `ArgoHumanoidRl-Locomotion-Argo-Sim2RealV3.4G-Cushion` — forward walking
+- `ArgoHumanoidRl-Locomotion-Argo-Sim2RealV4.2C-Neutral` — stationary weight transfer
 
 
 ## Installation
