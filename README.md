@@ -1,18 +1,20 @@
-# argo_humanoid_rl
+# ARGO — Reinforcement Learning
 
-Isaac Lab tasks for training and evaluating locomotion policies on [Argo](https://github.com/WinstonHChou/argo_humanoid), a 10-DOF biped.
+**[ARGO](https://github.com/WinstonHChou/argo_humanoid) (Autonomous Robot for Gait Optimization)** is a 10-DOF biped with five actuated joints per leg. I designed, built, and taught it to walk with reinforcement learning. It began as my solo project for Robotics Studio (MECE 4611) at Columbia University. The name also comes from the *Argo*, the ship that carried Jason and the Argonauts in Greek myth.
 
-![Five poses of Argo’s USD model during a simulated forward step, sampled 0.2 seconds apart](docs/images/argo-gait.jpg)
+This repository contains the Isaac Lab tasks I use to train and evaluate ARGO’s locomotion policies. I export the trained policies to ONNX and run them on ARGO’s onboard Jetson Orin Nano.
+
+![Five poses of ARGO’s USD model during a simulated forward step, sampled 0.2 seconds apart](docs/images/argo-gait.jpg)
 
 *Simulated forward gait · [V3.4G, checkpoint 5920](docs/v34g_predeployment.md). The poses are reconstructed from simulated joint and IMU observations and centered for comparison.*
 
 ## From simulation to hardware
 
-![Four side views of the physical Argo robot shifting its weight and advancing the far foot](docs/images/argo-trial.jpg)
+![Four side views of the physical ARGO robot shifting its weight and advancing the far foot](docs/images/argo-trial.jpg)
 
-*Physical test of the same policy. Argo advanced one foot but lost balance later in the trial.*
+*Physical test of the same policy. ARGO advanced one foot but lost balance later in the trial.*
 
-The [standing and weight-transfer experiments](docs/v42c_neutral.md) isolate how Argo shifts its weight and returns to neutral before attempting another step.
+The [standing and weight-transfer experiments](docs/v42c_neutral.md) isolate how ARGO shifts its weight and returns to neutral before attempting another step.
 
 ### Example tasks
 
